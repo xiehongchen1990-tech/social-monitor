@@ -6,7 +6,16 @@ import html
 import requests
 from pathlib import Path
 
-WEIBO_UID = "1291747473"
+WEIBO_ACCOUNTS = [
+    ("1291747473", "毅马骋河"),
+    ("2535898204", "微博博主 2535898204"),
+    ("1975109724", "微博博主 1975109724"),
+    ("2136367523", "微博博主 2136367523"),
+    ("1401527553", "微博博主 1401527553"),
+    ("7947625217", "微博博主 7947625217"),
+    ("1033771023", "微博博主 1033771023"),
+    ("2215128543", "微博博主 2215128543"),
+]
 XUEQIU_UID = "4933608730"
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
@@ -35,7 +44,7 @@ def send_telegram(message):
     )
     r.raise_for_status()
 
-def get_weibo():
+def get_weibo(uid):
     s = requests.Session()
     s.headers.update({
         **HEADERS,
@@ -50,12 +59,12 @@ def get_weibo():
     )
 
     r = s.get(
-        "https://m.weibo.cn/api/container/getIndex",
-        params={
-            "type": "uid",
-            "value": WEIBO_UID,
-            "containerid": "107603" + WEIBO_UID
-        },
+      "https://m.weibo.cn/api/container/getIndex",
+params={
+    "type": "uid",
+    "value": uid,
+    "containerid": "107603" + uid
+},
         headers={"X-Requested-With": "XMLHttpRequest"},
         timeout=20
     )
@@ -136,9 +145,16 @@ def main():
         state = {}
 
     sources = [
-        ("weibo", "微博 · 毅马骋河", get_weibo),
-        ("xueqiu", "雪球 · 巷陌Leon", get_xueqiu)
-    ]
+    ("weibo", "微博 · 毅马骋河", lambda: get_weibo("1291747473")),
+    ("weibo_2535898204", "微博 · 2535898204", lambda: get_weibo("2535898204")),
+    ("weibo_1975109724", "微博 · 1975109724", lambda: get_weibo("1975109724")),
+    ("weibo_2136367523", "微博 · 2136367523", lambda: get_weibo("2136367523")),
+    ("weibo_1401527553", "微博 · 1401527553", lambda: get_weibo("1401527553")),
+    ("weibo_7947625217", "微博 · 7947625217", lambda: get_weibo("7947625217")),
+    ("weibo_1033771023", "微博 · 1033771023", lambda: get_weibo("1033771023")),
+    ("weibo_2215128543", "微博 · 2215128543", lambda: get_weibo("2215128543")),
+    ("xueqiu", "雪球 · 巷陌Leon", get_xueqiu)
+]
 
     for key, title, fetch in sources:
         try:
