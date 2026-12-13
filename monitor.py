@@ -81,12 +81,27 @@ params={
         if not post_id:
             continue
 
-        posts.append({
-            "id": post_id,
-            "text": clean_text(m.get("text")),
-            "time": str(m.get("created_at", "")),
-            "url": f"https://m.weibo.cn/detail/{post_id}"
-        })
+    post_text = m.get("text", "")
+
+if m.get("isLongText"):
+    try:
+        long_r = s.get(
+            "https://m.weibo.cn/statuses/longText",
+            params={"id": post_id},
+            headers={"X-Requested-With": "XMLHttpRequest"},
+            timeout=20
+        )
+        long_data = long_r.json()
+        post_text = long_data.get("data", {}).get("longTextContent") or post_text
+    except Exception:
+        pass
+
+posts.append({
+    "id": post_id,
+    "text": clean_text(post_text),
+    "time": str(m.get("created_at", "")),
+    "url": f"https://m.weibo.cn/detail/{post_id}"
+})
 
     return posts
 
