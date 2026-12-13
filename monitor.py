@@ -120,6 +120,7 @@ def get_weibo(uid):
 
     return posts
 
+
 def get_xueqiu():
     s = requests.Session()
     s.headers.update({
