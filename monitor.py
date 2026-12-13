@@ -30,16 +30,28 @@ def clean_text(value):
     return value.strip()
 
 def send_telegram(message):
-    r = requests.post(
-        f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-        json={
-            "chat_id": CHAT_ID,
-            "text": message[:4000],
-            "disable_web_page_preview": True
-        },
-        timeout=20
-    )
-    r.raise_for_status()
+    max_length = 3500
+
+    parts = [
+        message[i:i + max_length]
+        for i in range(0, len(message), max_length)
+    ]
+
+    for index, part in enumerate(parts):
+        if len(parts) > 1:
+            part = f"（第 {index + 1}/{len(parts)} 部分）\n\n" + part
+
+        r = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": CHAT_ID,
+                "text": part,
+                "disable_web_page_preview": True
+            },
+            timeout=20
+        )
+        r.raise_for_status()
+
 
 def get_weibo(uid):
     s = requests.Session()
@@ -56,12 +68,12 @@ def get_weibo(uid):
     )
 
     r = s.get(
-      "https://m.weibo.cn/api/container/getIndex",
-params={
-    "type": "uid",
-    "value": uid,
-    "containerid": "107603" + uid
-},
+        "https://m.weibo.cn/api/container/getIndex",
+        params={
+            "type": "uid",
+            "value": uid,
+            "containerid": "107603" + uid
+        },
         headers={"X-Requested-With": "XMLHttpRequest"},
         timeout=20
     )
@@ -72,6 +84,7 @@ params={
         raise Exception("微博接口暂时不可用")
 
     posts = []
+
     for card in data.get("data", {}).get("cards", []):
         m = card.get("mblog")
         if not m:
@@ -81,27 +94,29 @@ params={
         if not post_id:
             continue
 
-    post_text = m.get("text", "")
+        post_text = m.get("text", "")
 
-if m.get("isLongText"):
-    try:
-        long_r = s.get(
-            "https://m.weibo.cn/statuses/longText",
-            params={"id": post_id},
-            headers={"X-Requested-With": "XMLHttpRequest"},
-            timeout=20
-        )
-        long_data = long_r.json()
-        post_text = long_data.get("data", {}).get("longTextContent") or post_text
-    except Exception:
-        pass
+        # 如果是长微博，额外获取全文
+        if m.get("isLongText"):
+            try:
+                long_r = s.get(
+                    "https://m.weibo.cn/statuses/longText",
+                    params={"id": post_id},
+                    headers={"X-Requested-With": "XMLHttpRequest"},
+                    timeout=20
+                )
+                long_r.raise_for_status()
+                long_data = long_r.json()
+                post_text = long_data.get("data", {}).get("longTextContent") or post_text
+            except Exception as e:
+                print(f"微博长文获取失败 {post_id}：{e}")
 
-posts.append({
-    "id": post_id,
-    "text": clean_text(post_text),
-    "time": str(m.get("created_at", "")),
-    "url": f"https://m.weibo.cn/detail/{post_id}"
-})
+        posts.append({
+            "id": post_id,
+            "text": clean_text(post_text),
+            "time": str(m.get("created_at", "")),
+            "url": f"https://m.weibo.cn/detail/{post_id}"
+        })
 
     return posts
 
